@@ -9,7 +9,7 @@ jobs:
     name: Release Drafter
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - name: Run release-drafter
