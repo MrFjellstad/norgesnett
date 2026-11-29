@@ -1,6 +1,7 @@
 """Tests for Norgesnett api."""
 
 import asyncio
+import json
 import logging
 
 import aiohttp
@@ -50,6 +51,40 @@ async def test_auth_failure_does_not_retry(hass, aioclient_mock, status, caplog)
     with pytest.raises(aiohttp.ClientResponseError):
         await api.async_get_data()
     assert aioclient_mock.call_count == 1
+    assert "secret_key" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Invalid metering point: 707057500000000001; key: secret_key",
+        json.dumps({"error": 'Invalid metering point: 707057500000000001; secret"key'}),
+    ],
+)
+async def test_bad_request_logs_redacted_response(hass, aioclient_mock, caplog, body):
+    """Log server diagnostics without leaking credentials or retrying HTTP 400."""
+    key = 'secret"key' if body.startswith("{") else "secret_key"
+    api = NorgesnettApiClient(key, "707057500000000001", async_get_clientsession(hass))
+    aioclient_mock.post(api_module.API_TARIFFS_URL, status=400, text=body)
+    with pytest.raises(aiohttp.ClientResponseError) as err:
+        await api.async_get_data()
+    assert err.value.status == 400
+    assert aioclient_mock.call_count == 1
+    assert "Invalid metering point" in caplog.text
+    assert "[REDACTED]" in caplog.text
+    assert "707057500000000001" not in caplog.text
+    assert "secret" not in caplog.text
+
+
+@pytest.mark.parametrize("body", ["", "x" * 1100 + "secret_key"])
+async def test_bad_request_diagnostics_are_bounded(hass, aioclient_mock, caplog, body):
+    """Handle empty bodies and limit the logged response to 1024 characters."""
+    api = NorgesnettApiClient("secret_key", "meter", async_get_clientsession(hass))
+    aioclient_mock.post(api_module.API_TARIFFS_URL, status=400, text=body)
+    with pytest.raises(aiohttp.ClientResponseError):
+        await api.async_get_data()
+    record = next(r for r in caplog.records if "API rejected request" in r.message)
+    assert record.args[0] == ("x" * 1024 if body else "(empty response body)")
     assert "secret_key" not in caplog.text
 
 

@@ -17,6 +17,7 @@
     "error": {
       "auth": "The API key was rejected, or no tariffs were found for the metering point ID.",
       "cannot_connect": "Could not connect to the Glitre Nett API.",
+      "invalid_request": "The Glitre Nett API rejected the request (HTTP 400). Check the metering point ID (EAN) and see the log for error details.",
       "unknown": "An unexpected error occurred."
     },
     "abort": {

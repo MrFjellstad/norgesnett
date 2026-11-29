@@ -69,6 +69,16 @@ Eksisterende oppsett vil be om ny autentisering etter oppdatering. Åpne
 autentisering og legg inn nøkkelen. Målepunkt-ID beholdes, og det eksisterende
 integrasjonsoppsettet oppdateres uten at du må slette det.
 
+### Feilsøking: HTTP 400
+
+HTTP 400 betyr at API-et avviste forespørselen, ikke at tilkoblingen feilet.
+Kontroller at målepunkt-ID er EAN, ikke kundenummer eller målernummer.
+Integrasjonen forsøker ikke samme forespørsel på nytt ved HTTP 400.
+Se Home Assistant-loggen etter `API rejected request (HTTP 400). Response:`.
+Inntil 1024 tegn fra API-svaret logges, med den oppgitte API-nøkkelen og
+målepunkt-ID sladdet. Kontroller også loggen for andre personopplysninger før
+du deler den. Hvis svaret er tomt, kan ikke integrasjonen hente mer detaljer.
+
 ## Template for å vise total strømpris
 
 Denne legger sammen nettleie for den aktuelle timen, spot pbis fra norgesnett og evt. påslag fra strømleverandøren din. Sensoren for nordpool og spotpris må oppdateres før bruk.

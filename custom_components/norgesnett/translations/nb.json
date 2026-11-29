@@ -17,6 +17,7 @@
     "error": {
       "auth": "API-nøkkelen ble avvist, eller ingen tariffer ble funnet for målepunkt-ID.",
       "cannot_connect": "Kunne ikke koble til Glitre Nett API.",
+      "invalid_request": "Glitre Nett API avviste forespørselen (HTTP 400). Kontroller målepunkt-ID (EAN), og se loggen for feildetaljer.",
       "unknown": "En uventet feil oppstod."
     },
     "abort": {

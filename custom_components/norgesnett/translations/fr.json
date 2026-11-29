@@ -17,6 +17,7 @@
     "error": {
       "auth": "La clé API a été refusée, ou aucun tarif ne correspond au point de mesure.",
       "cannot_connect": "Impossible de se connecter à l'API Glitre Nett.",
+      "invalid_request": "L'API Glitre Nett a refusé la requête (HTTP 400). Vérifiez l'ID du point de mesure (EAN) et consultez le journal pour les détails.",
       "unknown": "Une erreur inattendue est survenue."
     },
     "abort": {

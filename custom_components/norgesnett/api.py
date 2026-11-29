@@ -1,6 +1,7 @@
 """Sample API Client."""
 
 import asyncio
+import json
 import logging
 import socket
 from typing import Optional
@@ -88,6 +89,25 @@ class NorgesnettApiClient:
                         response = await self._session.post(
                             url, headers=headers, json=data
                         )
+                        if response.status == 400:
+                            details = await response.text(errors="replace")
+                            sensitive_values = {
+                                value
+                                for value in (self._api_key, self._meteringpoint_id)
+                                if value
+                            }
+                            sensitive_values.update(
+                                json.dumps(value)[1:-1]
+                                for value in tuple(sensitive_values)
+                            )
+                            for value in sorted(
+                                sensitive_values, key=len, reverse=True
+                            ):
+                                details = details.replace(value, "[REDACTED]")
+                            _LOGGER.error(
+                                "API rejected request (HTTP 400). Response: %r",
+                                details[:1024] or "(empty response body)",
+                            )
                         response.raise_for_status()
                         return await response.json()
 
@@ -96,6 +116,11 @@ class NorgesnettApiClient:
                 aiohttp.ClientError,
                 socket.gaierror,
             ) as exception:
+                if (
+                    isinstance(exception, aiohttp.ClientResponseError)
+                    and exception.status == 400
+                ):
+                    raise
                 if isinstance(
                     exception, aiohttp.ClientResponseError
                 ) and exception.status in (401, 403):

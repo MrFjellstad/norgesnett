@@ -62,9 +62,13 @@ class NorgesnettFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             user_input[CONF_API_KEY] = ""
             user_input[CONF_METERINGPOINT_ID] = ""
             return await self._show_config_form(user_input)
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            _LOGGER.exception("Kunne ikke koble til Glitre Nett API")
-            self._errors["base"] = "cannot_connect"
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            if isinstance(err, aiohttp.ClientResponseError) and err.status == 400:
+                _LOGGER.error("Glitre Nett API avviste forespørselen (HTTP 400)")
+                self._errors["base"] = "invalid_request"
+            else:
+                _LOGGER.exception("Kunne ikke koble til Glitre Nett API")
+                self._errors["base"] = "cannot_connect"
             return await self._show_config_form(user_input)
         except Exception:
             _LOGGER.exception("Uventet feil i config flow")

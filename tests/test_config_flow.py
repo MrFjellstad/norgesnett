@@ -170,7 +170,8 @@ async def test_test_credentials_success_and_failure(hass: HomeAssistant):
 
 
 @pytest.mark.parametrize(
-    "status, error", [(401, "auth"), (403, "auth"), (500, "cannot_connect")]
+    "status, error",
+    [(400, "invalid_request"), (401, "auth"), (403, "auth"), (500, "cannot_connect")],
 )
 async def test_api_error_shows_form(hass, aioclient_mock, status, error):
     """Distinguish rejected keys from connection failures."""
