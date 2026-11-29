@@ -12,3 +12,8 @@ updates:
     directory: "/"
     schedule:
       interval: daily
+    groups:
+      homeassistant-test-stack:
+        patterns:
+          - "homeassistant"
+          - "pytest-homeassistant-custom-component"
