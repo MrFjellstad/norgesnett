@@ -10,50 +10,20 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import custom_components.norgesnett.api as api_module
 from custom_components.norgesnett.api import NorgesnettApiClient
 
-# Monkeypatch API URLs to use JSONPlaceholder for testing
-api_module.API_AUTH_URL = "https://jsonplaceholder.typicode.com/auth"
-api_module.API_TARIFFS_URL = "https://jsonplaceholder.typicode.com/tariffs"
-
 _LOGGER = logging.getLogger(__name__)
 
 
-async def test_async_get_auth(hass, aioclient_mock, caplog):
-    """Test the async_get_auth method."""
-    caplog.set_level(logging.DEBUG)
-    api = NorgesnettApiClient(
-        "test_customer", "test_meteringpoint", async_get_clientsession(hass)
-    )
-
-    # Mock the authentication response
-    aioclient_mock.post(
-        api_module.API_AUTH_URL,
-        json={"apiKey": "test_api_key"},
-    )
-
-    auth_info = await api.async_get_auth()
-    assert auth_info == {"apiKey": "test_api_key"}
-
-    # Test logging of the apiKey
-    assert "apiKey:" in caplog.text
-    assert "test_api_key" in caplog.text
-
-
 async def test_async_get_data(hass, aioclient_mock, caplog):
-    """Test the async_get_data method."""
+    """Send the supplied key and a range-only query to the new endpoint."""
     caplog.set_level(logging.DEBUG)
     api = NorgesnettApiClient(
-        "test_customer", "test_meteringpoint", async_get_clientsession(hass)
-    )
-
-    # Mock authentication
-    aioclient_mock.post(
-        api_module.API_AUTH_URL,
-        json={"apiKey": "test_api_key"},
+        "test_api_key", "test_meteringpoint", async_get_clientsession(hass)
     )
 
     # Mock tariff data
     aioclient_mock.post(
-        api_module.API_TARIFFS_URL,
+        "https://api.aenergi.no/Glitrenett/gridtariff/api/1"
+        "/tariffquery/meteringpointsgridtariffs",
         json={"tariffs": "test_tariff_data"},
     )
 
@@ -61,8 +31,26 @@ async def test_async_get_data(hass, aioclient_mock, caplog):
     assert tariffs == {"tariffs": "test_tariff_data"}
 
     # Test logging of the api_wrapper calls
-    assert f"api_wrapper: post {api_module.API_AUTH_URL}" in caplog.text
     assert f"api_wrapper: post {api_module.API_TARIFFS_URL}" in caplog.text
+    assert aioclient_mock.call_count == 1
+    request = aioclient_mock.mock_calls[0]
+    assert request[2] == {
+        "range": "today",
+        "meteringPointIds": ["test_meteringpoint"],
+    }
+    assert request[3]["X-API-Key"] == "test_api_key"
+    assert "test_api_key" not in caplog.text
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_auth_failure_does_not_retry(hass, aioclient_mock, status, caplog):
+    """Rejected keys fail immediately without being logged."""
+    api = NorgesnettApiClient("secret_key", "meter", async_get_clientsession(hass))
+    aioclient_mock.post(api_module.API_TARIFFS_URL, status=status)
+    with pytest.raises(aiohttp.ClientResponseError):
+        await api.async_get_data()
+    assert aioclient_mock.call_count == 1
+    assert "secret_key" not in caplog.text
 
 
 @pytest.mark.asyncio

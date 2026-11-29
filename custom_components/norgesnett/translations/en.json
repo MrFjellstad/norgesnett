@@ -3,22 +3,25 @@
     "step": {
       "user": {
         "title": "Norgesnett",
-        "description": "If you need help with the configuration have a look at the [documentation]({documentation_url}).",
+        "description": "Enter the API key supplied by Glitre Nett and your metering point ID.",
         "data": {
-          "customer_id": "Username",
-          "meteringpoint_id": "Password"
+          "api_key": "API key",
+          "meteringpoint_id": "Metering point ID (EAN)"
         },
         "data_description": {
-          "customer_id": "Your Norgesnett customer ID",
+          "api_key": "The API key supplied by Glitre Nett",
           "meteringpoint_id": "Your metering point ID"
         }
       }
     },
     "error": {
-      "auth": "Username/Password is wrong."
+      "auth": "The API key was rejected, or no tariffs were found for the metering point ID.",
+      "cannot_connect": "Could not connect to the Glitre Nett API.",
+      "unknown": "An unexpected error occurred."
     },
     "abort": {
-      "single_instance_allowed": "Only a single instance is allowed."
+      "single_instance_allowed": "Only a single instance is allowed.",
+      "reauth_successful": "The API key has been updated."
     }
   },
   "options": {

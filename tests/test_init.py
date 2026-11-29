@@ -6,7 +6,8 @@ import types
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -17,7 +18,8 @@ from custom_components.norgesnett import (
     async_setup_entry,
     async_unload_entry,
 )
-from custom_components.norgesnett.const import DOMAIN
+from custom_components.norgesnett.api import NorgesnettApiClient
+from custom_components.norgesnett.const import API_TARIFFS_URL, DOMAIN
 
 from .const import MOCK_CONFIG
 
@@ -65,6 +67,29 @@ async def test_setup_entry_exception(hass, error_on_get_data):
     # an error.
     with pytest.raises(ConfigEntryNotReady):
         assert await async_setup_entry(hass, config_entry)
+
+
+async def test_setup_requires_key_for_existing_entry(hass):
+    """Old customer-number configurations must request reauthentication."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"customer_id": "old_customer", "meteringpoint_id": "meter"},
+    )
+    with pytest.raises(ConfigEntryAuthFailed):
+        await async_setup_entry(hass, entry)
+
+
+@pytest.mark.parametrize(
+    "status, error_type",
+    [(401, ConfigEntryAuthFailed), (403, ConfigEntryAuthFailed), (500, UpdateFailed)],
+)
+async def test_coordinator_http_errors(hass, aioclient_mock, status, error_type):
+    """Rejected keys request reauthentication rather than retrying setup forever."""
+    aioclient_mock.post(API_TARIFFS_URL, status=status)
+    client = NorgesnettApiClient("key", "meter", async_get_clientsession(hass))
+    coordinator = NorgesnettDataUpdateCoordinator(hass, client=client)
+    with pytest.raises(error_type):
+        await coordinator._async_update_data()
 
 
 async def test_coordinator_update_data_raises_on_none(hass):

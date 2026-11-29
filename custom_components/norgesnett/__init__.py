@@ -19,14 +19,15 @@ else:
     from homeassistant.core import Config
 
 import voluptuous as vol
-from homeassistant.exceptions import ConfigEntryNotReady
+from aiohttp import ClientResponseError
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import NorgesnettApiClient
 from .const import (
-    CONF_CUSTOMER_ID,
+    CONF_API_KEY,
     CONF_METERINGPOINT_ID,
     DOMAIN,
     PLATFORMS,
@@ -59,11 +60,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         hass.data.setdefault(DOMAIN, {})
         _LOGGER.info(STARTUP_MESSAGE)
 
-    customer_id = entry.data.get(CONF_CUSTOMER_ID)
-    meteringpoint_id = entry.data.get(CONF_METERINGPOINT_ID)
+    api_key = entry.data.get(CONF_API_KEY)
+    if not api_key:
+        raise ConfigEntryAuthFailed("Legg inn API-nøkkelen fra Glitre Nett")
+    meteringpoint_id = entry.data[CONF_METERINGPOINT_ID]
 
     session = async_get_clientsession(hass)
-    client = NorgesnettApiClient(customer_id, meteringpoint_id, session)
+    client = NorgesnettApiClient(api_key, meteringpoint_id, session)
 
     coordinator = NorgesnettDataUpdateCoordinator(hass, client=client)
     coordinator.entry_id = entry.entry_id
@@ -110,6 +113,10 @@ class NorgesnettDataUpdateCoordinator(DataUpdateCoordinator):
             if not collections:
                 raise UpdateFailed("Ingen gridTariffCollections i respons")
             return result
+        except ClientResponseError as exception:
+            if exception.status in (401, 403):
+                raise ConfigEntryAuthFailed("API-nøkkelen ble avvist") from exception
+            raise UpdateFailed(str(exception)) from exception
         except Exception as exception:
             self.logger.error(exception)
             raise UpdateFailed() from exception

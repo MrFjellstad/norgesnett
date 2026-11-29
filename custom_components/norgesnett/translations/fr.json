@@ -3,22 +3,25 @@
     "step": {
       "user": {
         "title": "Norgesnett",
-        "description": "Si vous avez besoin d'aide pour la configuration, regardez la [documentation]({documentation_url}).",
+        "description": "Saisissez la clé API fournie par Glitre Nett et votre ID de point de mesure.",
         "data": {
-          "customer_id": "Identifiant",
-          "meteringpoint_id": "Mot de Passe"
+          "api_key": "Clé API",
+          "meteringpoint_id": "ID de point de mesure (EAN)"
         },
         "data_description": {
-          "customer_id": "Votre ID client Norgesnett",
+          "api_key": "La clé API fournie par Glitre Nett",
           "meteringpoint_id": "Votre ID de point de mesure"
         }
       }
     },
     "error": {
-      "auth": "Identifiant ou mot de passe erroné."
+      "auth": "La clé API a été refusée, ou aucun tarif ne correspond au point de mesure.",
+      "cannot_connect": "Impossible de se connecter à l'API Glitre Nett.",
+      "unknown": "Une erreur inattendue est survenue."
     },
     "abort": {
-      "single_instance_allowed": "Une seule instance est autorisée."
+      "single_instance_allowed": "Une seule instance est autorisée.",
+      "reauth_successful": "La clé API a été mise à jour."
     }
   },
   "options": {

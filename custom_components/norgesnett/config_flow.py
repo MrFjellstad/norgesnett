@@ -1,14 +1,17 @@
 """Adds config flow for Norgesnett."""
 
+import asyncio
 import logging
 
+import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import NorgesnettApiClient
-from .const import CONF_CUSTOMER_ID, CONF_METERINGPOINT_ID, DOMAIN, PLATFORMS
+from .const import CONF_API_KEY, CONF_METERINGPOINT_ID, DOMAIN, PLATFORMS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,9 +37,13 @@ class NorgesnettFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
             if user_input is not None:
                 valid = await self._test_credentials(
-                    user_input[CONF_CUSTOMER_ID], user_input[CONF_METERINGPOINT_ID]
+                    user_input[CONF_API_KEY], user_input[CONF_METERINGPOINT_ID]
                 )
                 if valid:
+                    if self.context.get("source") == config_entries.SOURCE_REAUTH:
+                        return self.async_update_reload_and_abort(
+                            self._get_reauth_entry(), data_updates=user_input
+                        )
                     try:
                         return self.async_create_entry(
                             title=user_input[CONF_METERINGPOINT_ID], data=user_input
@@ -52,14 +59,22 @@ class NorgesnettFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
             user_input = {}
             # Provide defaults for form
-            user_input[CONF_CUSTOMER_ID] = ""
+            user_input[CONF_API_KEY] = ""
             user_input[CONF_METERINGPOINT_ID] = ""
+            return await self._show_config_form(user_input)
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            _LOGGER.exception("Kunne ikke koble til Glitre Nett API")
+            self._errors["base"] = "cannot_connect"
             return await self._show_config_form(user_input)
         except Exception:
             _LOGGER.exception("Uventet feil i config flow")
             # Møter UI-feilmedingen: gir grunnleggende tilbakemelding
             self._errors["base"] = "unknown"
             return await self._show_config_form(user_input)
+
+    async def async_step_reauth(self, entry_data):
+        """Ask existing installations for their Glitre Nett API key."""
+        return await self.async_step_user()
 
     @staticmethod
     @callback
@@ -68,30 +83,43 @@ class NorgesnettFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _show_config_form(self, user_input):  # pylint: disable=unused-argument
         """Show the configuration form to edit location data."""
+        meteringpoint_field = vol.Required(CONF_METERINGPOINT_ID)
+        if self.context.get("source") == config_entries.SOURCE_REAUTH:
+            meteringpoint_field = vol.Required(
+                CONF_METERINGPOINT_ID,
+                default=self._get_reauth_entry().data[CONF_METERINGPOINT_ID],
+            )
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_CUSTOMER_ID): str,
-                    vol.Required(CONF_METERINGPOINT_ID): str,
+                    vol.Required(CONF_API_KEY): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
+                    meteringpoint_field: str,
                 }
             ),
             errors=self._errors,
         )
 
-    async def _test_credentials(self, customer_id, meteringpoint_id):
+    async def _test_credentials(self, api_key, meteringpoint_id):
         """Return true if credentials is valid."""
         _LOGGER.debug("Tester credentials")
         try:
-            session = async_create_clientsession(self.hass)
-            client = NorgesnettApiClient(customer_id, meteringpoint_id, session)
-            retval = await client.async_get_auth()
-            _LOGGER.debug("Auth OK: %s", retval)
-            return True
-        except Exception:  # pylint: disable=broad-except
-            _LOGGER.debug("Auth Fail")
-            pass
-        return False
+            session = async_get_clientsession(self.hass)
+            client = NorgesnettApiClient(api_key, meteringpoint_id, session)
+            result = await client.async_get_data()
+        except aiohttp.ClientResponseError as err:
+            if err.status in (401, 403):
+                _LOGGER.error("API authentication failed (HTTP %s)", err.status)
+                return False
+            raise
+        if not result.get("gridTariffCollections"):
+            _LOGGER.error("Ingen tariffer returnert for målepunktet")
+            return False
+        return True
 
 
 class NorgesnettOptionsFlowHandler(config_entries.OptionsFlow):
@@ -132,5 +160,5 @@ class NorgesnettOptionsFlowHandler(config_entries.OptionsFlow):
     async def _update_options(self):
         """Update config entry options."""
         return self.async_create_entry(
-            title=self.config_entry.data.get(CONF_CUSTOMER_ID), data=self.options
+            title=self.config_entry.data[CONF_METERINGPOINT_ID], data=self.options
         )

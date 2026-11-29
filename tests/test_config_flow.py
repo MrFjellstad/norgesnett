@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.norgesnett.config_flow as config_flow
 from custom_components.norgesnett.const import (
-    CONF_CUSTOMER_ID,
+    CONF_API_KEY,
     CONF_METERINGPOINT_ID,
     DOMAIN,
 )
@@ -23,9 +23,9 @@ class DummyFlow(config_flow.NorgesnettFlowHandler):
         self._errors = {}
         self.created = False
 
-    async def _test_credentials(self, customer_id, meteringpoint_id):
+    async def _test_credentials(self, api_key, meteringpoint_id):
         # Return based on test input
-        if customer_id == "valid" and meteringpoint_id == "valid":
+        if api_key == "valid" and meteringpoint_id == "valid":
             return True
         return False
 
@@ -48,7 +48,7 @@ async def test_show_form_initial(flow_handler):
     assert result["type"] == FlowResultType.FORM
     # Form schema keys
     schema = result["data_schema"]
-    assert CONF_CUSTOMER_ID in schema.schema
+    assert CONF_API_KEY in schema.schema
     assert CONF_METERINGPOINT_ID in schema.schema
 
 
@@ -63,7 +63,7 @@ async def test_user_step_credentials(flow_handler, cust, meter, expect_errors):
     """Test credentials handling in user step."""
     # Step with user_input
     result = await flow_handler.async_step_user(
-        {CONF_CUSTOMER_ID: cust, CONF_METERINGPOINT_ID: meter}
+        {CONF_API_KEY: cust, CONF_METERINGPOINT_ID: meter}
     )
     if expect_errors:
         assert result["type"] == FlowResultType.FORM
@@ -72,7 +72,7 @@ async def test_user_step_credentials(flow_handler, cust, meter, expect_errors):
         assert result["type"] == FlowResultType.CREATE_ENTRY
         assert flow_handler.created
         assert result["title"] == meter
-        assert result["data"] == {CONF_CUSTOMER_ID: cust, CONF_METERINGPOINT_ID: meter}
+        assert result["data"] == {CONF_API_KEY: cust, CONF_METERINGPOINT_ID: meter}
 
 
 async def test_create_entry_exception(flow_handler, caplog):
@@ -85,7 +85,7 @@ async def test_create_entry_exception(flow_handler, caplog):
     flow_handler.async_create_entry = raise_exc
 
     result = await flow_handler.async_step_user(
-        {CONF_CUSTOMER_ID: "valid", CONF_METERINGPOINT_ID: "valid"}
+        {CONF_API_KEY: "valid", CONF_METERINGPOINT_ID: "valid"}
     )
     assert result["type"] == FlowResultType.FORM
     assert flow_handler._errors.get("base") == "unknown"
@@ -102,7 +102,7 @@ async def test_unexpected_exception(flow_handler, caplog, monkeypatch):
     monkeypatch.setattr(flow_handler, "_test_credentials", bad_test)
 
     result = await flow_handler.async_step_user(
-        {CONF_CUSTOMER_ID: "test", CONF_METERINGPOINT_ID: "test"}
+        {CONF_API_KEY: "test", CONF_METERINGPOINT_ID: "test"}
     )
     assert result["type"] == FlowResultType.FORM
     assert flow_handler._errors.get("base") == "unknown"
@@ -116,7 +116,7 @@ async def test_options_flow(hass: HomeAssistant):
     # Create dummy entry with empty options
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={CONF_CUSTOMER_ID: "c", CONF_METERINGPOINT_ID: "m"},
+        data={CONF_API_KEY: "c", CONF_METERINGPOINT_ID: "m"},
         options={},
         entry_id="testid",
     )
@@ -135,14 +135,14 @@ async def test_options_flow(hass: HomeAssistant):
     # Should create entry with updated options
     assert result2["type"] == FlowResultType.CREATE_ENTRY
     assert result2["data"] == user_input
-    assert result2["title"] == entry.data[CONF_CUSTOMER_ID]
+    assert result2["title"] == entry.data[CONF_METERINGPOINT_ID]
 
 
 def test_async_get_options_flow_returns_handler():
     """Test options-flow factory returns the expected handler class."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={CONF_CUSTOMER_ID: "cust", CONF_METERINGPOINT_ID: "meter"},
+        data={CONF_API_KEY: "key", CONF_METERINGPOINT_ID: "meter"},
         options={},
         entry_id="factory",
     )
@@ -157,13 +157,62 @@ async def test_test_credentials_success_and_failure(hass: HomeAssistant):
     flow.hass = hass
 
     with patch(
-        "custom_components.norgesnett.config_flow.NorgesnettApiClient.async_get_auth",
-        new=AsyncMock(return_value={"apiKey": "ok"}),
+        "custom_components.norgesnett.config_flow.NorgesnettApiClient.async_get_data",
+        new=AsyncMock(return_value={"gridTariffCollections": [{}]}),
     ):
-        assert await flow._test_credentials("cust", "meter") is True
+        assert await flow._test_credentials("key", "meter") is True
 
     with patch(
-        "custom_components.norgesnett.config_flow.NorgesnettApiClient.async_get_auth",
-        new=AsyncMock(side_effect=Exception("bad auth")),
+        "custom_components.norgesnett.config_flow.NorgesnettApiClient.async_get_data",
+        new=AsyncMock(return_value={"gridTariffCollections": []}),
     ):
-        assert await flow._test_credentials("cust", "meter") is False
+        assert await flow._test_credentials("key", "meter") is False
+
+
+@pytest.mark.parametrize(
+    "status, error", [(401, "auth"), (403, "auth"), (500, "cannot_connect")]
+)
+async def test_api_error_shows_form(hass, aioclient_mock, status, error):
+    """Distinguish rejected keys from connection failures."""
+    from custom_components.norgesnett.const import API_TARIFFS_URL
+
+    aioclient_mock.post(API_TARIFFS_URL, status=status)
+    flow = config_flow.NorgesnettFlowHandler()
+    flow.hass = hass
+    result = await flow.async_step_user(
+        {CONF_API_KEY: "key", CONF_METERINGPOINT_ID: "meter"}
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+
+
+async def test_reauth_updates_existing_entry(hass, bypass_get_data):
+    """An old installation gains a key without replacing its entry or options."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="meter",
+        data={"customer_id": "old_customer", CONF_METERINGPOINT_ID: "meter"},
+        options={"sensor": False},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "reauth", "entry_id": entry.entry_id},
+        data=entry.data,
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["data_schema"]({CONF_API_KEY: "key"}) == {
+        CONF_API_KEY: "key",
+        CONF_METERINGPOINT_ID: "meter",
+    }
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_API_KEY: "key", CONF_METERINGPOINT_ID: "meter"},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_API_KEY] == "key"
+    assert entry.data[CONF_METERINGPOINT_ID] == "meter"
+    assert entry.options == {"sensor": False}
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1

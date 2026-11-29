@@ -6,7 +6,7 @@ DOMAIN = "norgesnett"
 DOMAIN_DATA = f"{DOMAIN}_data"
 VERSION = "0.0.1"
 
-ATTRIBUTION = "Data provided by https://gridtariff-api.norgesnett.no/"
+ATTRIBUTION = "Data provided by https://api.aenergi.no/Glitrenett/gridtariff/api/1"
 ISSUE_URL = "https://github.com/MrFjellstad/norgesnett/issues"
 
 # Icons
@@ -26,13 +26,16 @@ PLATFORMS = [SENSOR]
 # Configuration and options
 CONF_ENABLED = "enabled"
 CONF_CUSTOMER_ID = "customer_id"
+CONF_API_KEY = "api_key"
 CONF_METERINGPOINT_ID = "meteringpoint_id"
 
 # Defaults
 DEFAULT_NAME = DOMAIN
 
-API_AUTH_URL = "https://gridtariff-api.norgesnett.no/api/v1.01/Auth/Generate"
-API_TARIFFS_URL = "https://gridtariff-api.norgesnett.no/api/v1.01/TariffQuery/MeteringPointsGridTariffs"
+API_TARIFFS_URL = (
+    "https://api.aenergi.no/Glitrenett/gridtariff/api/1"
+    "/tariffquery/meteringpointsgridtariffs"
+)
 
 STARTUP_MESSAGE = f"""
 -------------------------------------------------------------------

@@ -53,6 +53,22 @@ Alternativt:
 6. Restart Home Assistant
 7. In the HA UI go to "Configuration" -> "Integrations" click "+" and search for "Norgesnett"
 
+## API-nøkkel og nytt endepunkt
+
+Integrasjonen bruker nå Glitre Nett sitt API på
+`https://api.aenergi.no/Glitrenett/gridtariff/api/1`.
+Bestill en API-nøkkel via skjemaet på
+[Glitre Nett sin API-side](https://www.glitrenett.no/kunde/nettleie-og-priser/api-for-nettleiepriser).
+
+I Home Assistant legger du inn **API-nøkkel** og **målepunkt-ID (EAN)** når du
+legger til Norgesnett. Kundenummer brukes ikke lenger til å hente en nøkkel.
+Nøkkelen sendes i `X-API-Key`-headeren; ikke legg den i kildekoden eller del den i logger.
+
+Eksisterende oppsett vil be om ny autentisering etter oppdatering. Åpne
+**Innstillinger → Enheter og tjenester → Norgesnett**, følg meldingen om
+autentisering og legg inn nøkkelen. Målepunkt-ID beholdes, og det eksisterende
+integrasjonsoppsettet oppdateres uten at du må slette det.
+
 ## Template for å vise total strømpris
 
 Denne legger sammen nettleie for den aktuelle timen, spot pbis fra norgesnett og evt. påslag fra strømleverandøren din. Sensoren for nordpool og spotpris må oppdateres før bruk.

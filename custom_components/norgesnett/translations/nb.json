@@ -3,22 +3,25 @@
     "step": {
       "user": {
         "title": "Norgesnett",
-        "description": "Hvis du trenger hjep til konfigurasjon ta en titt på [dokumentasjonen]({documentation_url}).",
+        "description": "Legg inn API-nøkkelen du har fått fra Glitre Nett og målepunkt-ID.",
         "data": {
-          "customer_id": "Kundenummer",
+          "api_key": "API-nøkkel",
           "meteringpoint_id": "Målepunktid (EAN)"
         },
         "data_description": {
-          "customer_id": "Ditt Norgesnett kundenummer",
+          "api_key": "API-nøkkelen du har fått fra Glitre Nett",
           "meteringpoint_id": "Ditt målepunkt ID"
         }
       }
     },
     "error": {
-      "auth": "Kundenummer/Målepunktid (EAN) er feil."
+      "auth": "API-nøkkelen ble avvist, eller ingen tariffer ble funnet for målepunkt-ID.",
+      "cannot_connect": "Kunne ikke koble til Glitre Nett API.",
+      "unknown": "En uventet feil oppstod."
     },
     "abort": {
-      "single_instance_allowed": "Denne integrasjonen kan kun konfigureres en gang."
+      "single_instance_allowed": "Denne integrasjonen kan kun konfigureres en gang.",
+      "reauth_successful": "API-nøkkelen er oppdatert."
     }
   },
   "options": {
