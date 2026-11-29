@@ -16,7 +16,6 @@ from custom_components.norgesnett import (
     NorgesnettDataUpdateCoordinator,
     async_reload_entry,
     async_setup_entry,
-    async_unload_entry,
 )
 from custom_components.norgesnett.api import NorgesnettApiClient
 from custom_components.norgesnett.const import API_TARIFFS_URL, DOMAIN
@@ -54,7 +53,7 @@ async def test_setup_unload_and_reload_entry(hass, bypass_get_data):
     )
 
     # Unload the entry and verify that the data has been removed
-    assert await async_unload_entry(hass, config_entry)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.entry_id not in hass.data[DOMAIN]
 
 

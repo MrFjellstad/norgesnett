@@ -80,9 +80,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     platforms = [
         platform for platform in PLATFORMS if entry.options.get(platform, True)
     ]
+    coordinator.platforms = platforms
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
 
-    entry.add_update_listener(async_reload_entry)
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
 
@@ -96,7 +97,7 @@ class NorgesnettDataUpdateCoordinator(DataUpdateCoordinator):
     ) -> None:
         """Initialize."""
         self.api = client
-        self.platforms = []
+        self.platforms: list[str] = []
 
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=SCAN_INTERVAL)
 
@@ -142,5 +143,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload config entry."""
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
+    await hass.config_entries.async_reload(entry.entry_id)
